@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPOP猎魔女团 - 二合+剧情原型</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'Microsoft YaHei','PingFang SC',sans-serif;
+  background:#1a1a2e;
+  display:flex;justify-content:center;align-items:center;
+  min-height:100vh;overflow-y:auto;
+  user-select:none;-webkit-user-select:none;
+}
+#game-container{
+  width:100%;max-width:900px;min-height:100vh;
+  background:#2a2a3e;position:relative;
+  overflow:hidden;box-shadow:0 0 40px rgba(100,100,255,.3);
+}
+/* ===== SCENE BACKGROUNDS ===== */
+.scene{position:absolute;inset:0;transition:opacity .8s;display:none}
+.scene.active{display:flex;flex-direction:column}
+.scene.day{background:linear-gradient(180deg,#87CEEB 0%,#E8D5B7 60%,#C4A882 100%)}
+.scene.night{background:linear-gradient(180deg,#0a0a1e 0%,#1a0a2e 50%,#0d0d2b 100%)}
+.scene.night::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 70% 20%,rgba(100,50,150,.3),transparent 60%),
+             radial-gradient(ellipse at 30% 50%,rgba(50,50,150,.2),transparent 50%);
+}
+/* ===== TOP BAR ===== */
+#top-bar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 16px;z-index:10;position:relative;
+  background:rgba(0,0,0,.3);color:#fff;min-height:48px;
+}
+.day #top-bar{background:rgba(255,255,255,.85);color:#333}
+.night #top-bar{background:rgba(10,0,30,.75);color:#ddd}
+#phase-indicator{font-size:14px;font-weight:bold;display:flex;align-items:center;gap:8px}
+#phase-dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.day #phase-dot{background:#FFD700;box-shadow:0 0 8px #FFD700}
+.night #phase-dot{background:#9B59B6;box-shadow:0 0 8px #9B59B6}
+#ap-display{display:none;align-items:center;gap:4px;font-size:14px;font-weight:bold}
+.night #ap-display{display:flex}
+.ap-orb{
+  width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(135deg,#4FC3F7,#29B6F6);
+  box-shadow:0 0 6px rgba(79,195,247,.6);
+  transition:all .3s;
+}
+.ap-orb.used{background:linear-gradient(135deg,#555,#333);box-shadow:none}
+.ap-recovery{
+  color:#4FC3F7;font-size:16px;font-weight:bold;
+  animation:apFloat 1.5s forwards;margin-left:6px;
+}
+@keyframes apFloat{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-20px)}}
+/* ===== NPC ORDER AREA ===== */
+#npc-area{
+  display:none;align-items:center;gap:12px;
+  padding:10px 16px;z-index:10;position:relative;
+  background:rgba(255,255,255,.6);border-bottom:1px solid rgba(0,0,0,.1);
+}
+.day #npc-area{display:flex}
+#npc-avatar{
+  width:48px;height:48px;border-radius:50%;
+  background:linear-gradient(135deg,#FF6B6B,#FF8E53);
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;flex-shrink:0;position:relative;
+}
+#npc-avatar .red-dot{
+  position:absolute;top:-2px;right:-2px;width:14px;height:14px;
+  background:#FF1744;border-radius:50%;border:2px solid #fff;
+  display:none;animation:pulse 1s infinite;
+}
+#npc-avatar .red-dot.show{display:block}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+#npc-dialog{
+  flex:1;background:#fff;border-radius:12px;padding:8px 14px;
+  font-size:14px;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.1);
+  position:relative;min-height:36px;display:flex;align-items:center;
+}
+#npc-dialog::before{
+  content:'';position:absolute;left:-8px;top:14px;
+  width:0;height:0;border-top:6px solid transparent;
+  border-bottom:6px solid transparent;border-right:8px solid #fff;
+}
+#npc-order-item{
+  display:inline-flex;align-items:center;gap:6px;
+  background:#FFF3E0;border-radius:20px;
+  padding:4px 12px 4px 4px;font-size:13px;margin-left:8px;
+  cursor:pointer;text-decoration:underline;text-decoration-style:dotted;
+}
+#npc-order-item .item-icon{font-size:22px}
+/* ===== MAIN BOARD ===== */
+#board-container{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  position:relative;z-index:5;padding:8px;overflow-y:auto;
+}
+#merge-board{
+  display:grid;grid-template-columns:repeat(7,1fr);
+  grid-template-rows:repeat(9,1fr);
+  gap:4px;width:100%;max-width:560px;aspect-ratio:7/9;
+}
+.board-cell{
+  background:rgba(255,255,255,.25);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;cursor:pointer;transition:all .2s;
+  border:2px solid transparent;min-height:0;aspect-ratio:1;
+}
+.day .board-cell{background:rgba(255,255,255,.45);border-color:rgba(0,0,0,.08)}
+.night .board-cell{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.1)}
+.board-cell:hover{border-color:rgba(100,150,255,.5);transform:translateY(-1px)}
+.board-cell.selected{border-color:#FFD700!important;box-shadow:0 0 12px rgba(255,215,0,.5)!important}
+.board-cell.highlight{border-color:#4FC3F7!important;box-shadow:0 0 12px rgba(79,195,247,.5)!important;animation:highlightPulse .8s infinite}
+@keyframes highlightPulse{0%,100%{box-shadow:0 0 8px rgba(79,195,247,.4)}50%{box-shadow:0 0 20px rgba(79,195,247,.8)}}
+.cell-content{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:100%;height:100%;font-size:10px;gap:1px;
+}
+.cell-icon{font-size:22px;line-height:1;transition:transform .2s}
+.cell-label{font-size:9px;color:#555;text-align:center;line-height:1.1}
+.night .cell-label{color:#ccc}
+.cell-tier{font-size:8px;color:#999}
+/* Item box styling */
+.board-cell.item-box{
+  background:rgba(255,200,100,.35)!important;
+  border:2px dashed rgba(200,150,50,.5)!important;
+}
+.night .board-cell.item-box{
+  background:rgba(100,50,150,.35)!important;
+  border:2px dashed rgba(150,50,200,.5)!important;
+}
+.board-cell.item-box .cell-icon{font-size:26px}
+.board-cell.item-box.cooldown{opacity:.5}
+.cooldown-overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.3);border-radius:8px;font-size:12px;color:#fff;font-weight:bold;
+}
+/* ===== INFO PANEL ===== */
+#info-panel{
+  position:absolute;bottom:0;left:0;right:0;
+  background:#fff;border-radius:16px 16px 0 0;z-index:20;
+  padding:16px;transform:translateY(100%);transition:transform .3s;
+  box-shadow:0 -4px 20px rgba(0,0,0,.2);max-height:55%;
+  overflow-y:auto;display:none;
+}
+#info-panel.open{transform:translateY(0);display:block}
+#info-panel .close-btn{
+  position:absolute;top:8px;right:12px;width:28px;height:28px;
+  border-radius:50%;border:none;background:#eee;
+  font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+#info-panel h3{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+#info-panel .merge-path{font-size:13px;color:#555;line-height:1.8}
+#info-panel .merge-path .arrow{color:#999;margin:0 4px}
+#info-panel .merge-path .item-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  background:#f0f0f0;border-radius:6px;padding:3px 8px;font-size:12px;
+}
+/* ===== COMBAT AREA ===== */
+#combat-area{display:none;flex:1;flex-direction:column;position:relative;z-index:5}
+.night #combat-area{display:flex}
+#enemy-section{
+  display:flex;align-items:center;gap:12px;padding:8px 16px;
+  background:rgba(255,0,0,.08);border-bottom:1px solid rgba(255,0,0,.15);
+}
+#enemy-sprite{font-size:56px;animation:float 2s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#enemy-info{flex:1}
+#enemy-name{font-size:16px;color:#FF6B6B;font-weight:bold;margin-bottom:4px}
+#enemy-hp-bar-outer{
+  width:100%;height:18px;background:rgba(255,255,255,.1);
+  border-radius:9px;overflow:hidden;border:1px solid rgba(255,100,100,.3);
+}
+#enemy-hp-bar-inner{
+  height:100%;background:linear-gradient(90deg,#FF1744,#FF6B6B);
+  border-radius:9px;transition:width .5s;width:100%;
+}
+#enemy-hp-text{font-size:12px;color:#FF8A80;margin-top:2px}
+/* Character info row (portraits only, no boards) */
+#char-info-row{
+  display:flex;gap:8px;padding:6px 12px;
+  background:rgba(255,255,255,.03);
+}
+.char-info-card{
+  flex:1;display:flex;align-items:center;gap:6px;
+  padding:6px 10px;background:rgba(255,255,255,.06);
+  border-radius:10px;border:1px solid rgba(255,255,255,.08);
+}
+.char-avatar{
+  width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;
+}
+.char-avatar.chaeyoung{background:linear-gradient(135deg,#FF6B6B,#FF4081)}
+.char-avatar.jisoo{background:linear-gradient(135deg,#4FC3F7,#2196F3)}
+.char-avatar.lisa{background:linear-gradient(135deg,#FFD740,#FFC107)}
+.char-name{font-size:11px;color:#ddd;font-weight:bold}
+.char-energy{font-size:10px;color:#aaa;margin-left:auto}
+/* Single combat merge board */
+#combat-board-wrapper{
+  flex:1;display:flex;align-items:center;justify-content:center;padding:6px;
+}
+#combat-merge-board{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  grid-template-rows:repeat(5,1fr);
+  gap:4px;width:100%;max-width:380px;aspect-ratio:5/5;
+}
+/* ===== SYNTHESIS CELLS ON BOARD ===== */
+.board-cell.synth-cell{
+  background:rgba(255,215,0,.15)!important;
+  border:2px dashed rgba(255,215,0,.5)!important;
+  cursor:pointer;
+}
+.board-cell.synth-cell:hover{
+  border-color:rgba(255,215,0,.9)!important;
+  box-shadow:0 0 12px rgba(255,215,0,.4)!important;
+}
+.board-cell.synth-cell.synth-filled{
+  border-style:solid!important;
+  border-color:#FFD740!important;
+  background:rgba(255,215,0,.25)!important;
+  box-shadow:0 0 10px rgba(255,215,0,.3)!important;
+}
+/* ===== SYNTHESIS TABLE AREA ===== */
+#synth-table-area{
+  display:none;align-items:center;gap:8px;
+  padding:8px 16px;background:rgba(255,215,0,.08);
+  border-top:1px solid rgba(255,215,0,.2);
+  justify-content:center;
+}
+#synth-table-area.unlocked{display:flex}
+.synth-slot{
+  width:50px;height:50px;border-radius:12px;
+  border:2px dashed rgba(255,215,0,.4);
+  display:flex;align-items:center;justify-content:center;
+  font-size:24px;background:rgba(0,0,0,.2);
+  transition:all .2s;cursor:pointer;
+}
+.synth-slot:hover{border-color:rgba(255,215,0,.8)}
+.synth-slot.filled{border-style:solid;border-color:#FFD740;background:rgba(255,215,0,.15)}
+.synth-label{color:rgba(255,215,0,.7);font-size:11px;text-align:center}
+#combo-trigger{
+  padding:8px 16px;border-radius:20px;border:none;
+  background:linear-gradient(135deg,#FF6B6B,#FF4081);
+  color:#fff;font-weight:bold;font-size:13px;cursor:pointer;
+  transition:all .2s;display:none;
+}
+#combo-trigger.ready{display:block;animation:pulse .8s infinite}
+#combo-trigger:active{transform:scale(.95)}
+/* ===== BOTTOM BAR ===== */
+#bottom-bar{
+  display:flex;justify-content:center;align-items:center;
+  gap:10px;padding:8px 16px;z-index:10;position:relative;min-height:48px;flex-wrap:wrap;
+}
+.day #bottom-bar{background:rgba(255,255,255,.85)}
+.night #bottom-bar{background:rgba(10,0,30,.75)}
+.game-btn{
+  padding:8px 16px;border-radius:20px;border:none;
+  font-size:13px;font-weight:bold;cursor:pointer;
+  transition:all .2s;font-family:inherit;
+}
+.game-btn:active{transform:scale(.95)}
+.btn-primary{background:linear-gradient(135deg,#FFD740,#FFC107);color:#333}
+.btn-combat{background:linear-gradient(135deg,#9B59B6,#7B1FA2);color:#fff}
+.btn-end-turn{background:linear-gradient(135deg,#4FC3F7,#2196F3);color:#fff}
+.btn-danger{background:linear-gradient(135deg,#FF6B6B,#FF1744);color:#fff}
+.btn-ghost{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.btn-submit{
+  padding:6px 14px;border-radius:16px;border:none;
+  background:linear-gradient(135deg,#4CAF50,#66BB6A);color:#fff;
+  font-size:13px;font-weight:bold;cursor:pointer;font-family:inherit;
+  white-space:nowrap;flex-shrink:0;transition:all .2s;
+  animation:pulse .8s infinite;
+}
+.btn-submit:active{transform:scale(.95)}
+.btn-submit:disabled{background:#aaa;animation:none;cursor:not-allowed}
+/* ===== DIALOG OVERLAY ===== */
+#dialog-overlay{
+  position:absolute;inset:0;z-index:50;display:none;
+  background:rgba(0,0,0,.7);align-items:center;justify-content:center;
+}
+#dialog-overlay.show{display:flex}
+#dialog-box{
+  background:#fff;border-radius:16px;padding:24px;max-width:380px;
+  text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.3);
+}
+#dialog-box h2{font-size:18px;margin-bottom:8px;color:#333}
+#dialog-box p{font-size:14px;color:#666;margin-bottom:16px;line-height:1.6}
+#dialog-box .game-btn{min-width:100px}
+/* ===== TUTORIAL OVERLAY ===== */
+#tutorial-overlay{
+  position:absolute;inset:0;z-index:45;pointer-events:none;display:none;
+}
+#tutorial-overlay.show{display:block}
+.tutorial-msg{
+  position:absolute;z-index:47;background:#fff;border-radius:12px;
+  padding:14px 18px;font-size:14px;color:#333;
+  box-shadow:0 4px 24px rgba(0,0,0,.4);max-width:300px;
+  pointer-events:auto;text-align:center;
+  left:50%;top:50%;transform:translate(-50%,-50%);
+}
+.tutorial-msg .tut-close{
+  margin-top:8px;padding:4px 16px;border-radius:12px;border:none;
+  background:#FFD740;font-size:12px;cursor:pointer;font-family:inherit;
+}
+/* ===== SCENE VIEW ===== */
+#scene-container{
+  flex:1;display:flex;align-items:flex-start;justify-content:center;
+  position:relative;z-index:5;padding:16px;overflow-y:auto;
+}
+#scene-content{width:100%;max-width:500px}
+/* ===== BUILD RENOVATION ===== */
+#build-scene{display:none;position:absolute;inset:0;z-index:30}
+#build-scene.show{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#build-scene .broken-scene{font-size:80px;opacity:.5;transition:all 1s}
+#build-scene .renovated-scene{font-size:80px;display:none;transition:all 1s}
+#build-scene .hammer-btn{
+  font-size:60px;background:none;border:none;cursor:pointer;
+  animation:tutBounce .5s infinite;transition:transform .2s;
+}
+#build-scene .hammer-btn:active{transform:scale(1.2)}
+@keyframes tutBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+/* ===== EFFECTS ===== */
+.damage-number{
+  position:absolute;color:#FF6B6B;font-weight:bold;font-size:24px;
+  pointer-events:none;animation:dmgFloat .8s forwards;z-index:40;
+}
+@keyframes dmgFloat{
+  0%{opacity:1;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-40px) scale(1.5)}
+}
+.merge-effect{
+  position:absolute;pointer-events:none;font-size:30px;
+  animation:mergePop .5s forwards;z-index:40;
+}
+@keyframes mergePop{
+  0%{opacity:1;transform:scale(.5)}
+  50%{opacity:1;transform:scale(1.3)}
+  100%{opacity:0;transform:scale(1)}
+}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,.2);border-radius:2px}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <!-- DAY SCENE -->
+  <div id="day-scene" class="scene day active">
+    <div id="top-bar">
+      <div id="phase-indicator"><span id="phase-dot"></span><span id="phase-text">白昼线 · 休闲经营</span></div>
+      <span id="day-counter" style="font-size:13px">第1天</span>
+    </div>
+    <div id="npc-area">
+      <div id="npc-avatar">👩‍💼<span id="npc-red-dot" class="red-dot"></span></div>
+      <div id="npc-dialog">欢迎来到星耀娱乐！点击棋盘开始吧~</div>
+      <button class="game-btn btn-submit" id="btn-submit-order" onclick="Game.submitOrderManual()" style="display:none">📤 提交</button>
+    </div>
+    <div id="board-container"><div id="merge-board"></div></div>
+    <div id="scene-container" style="display:none;flex:1;position:relative;z-index:5;padding:16px;overflow-y:auto">
+      <div id="scene-content" style="text-align:center"></div>
+    </div>
+    <div id="bottom-bar">
+      <button class="game-btn btn-ghost" onclick="Game.openInfoPanel()" style="display:none" id="btn-info">📋 合成图鉴</button>
+      <button class="game-btn btn-ghost" onclick="Game.resetBoard()">🔄 重置棋盘</button>
+      <button class="game-btn btn-primary" onclick="Game.advanceDayTutorial()" id="btn-next-step">▶ 下一步</button>
+      <button class="game-btn btn-combat" onclick="Game.switchToNight()" id="btn-to-night" style="display:none">🌙 黑夜猎魔</button>
+      <button class="game-btn btn-ghost" onclick="Game.toggleView()" id="btn-toggle-view" style="display:none">🏢 场景</button>
+    </div>
+    <div id="info-panel">
+      <button class="close-btn" onclick="Game.closeInfoPanel()">✕</button>
+      <div id="info-panel-content"></div>
+    </div>
+  </div>
+
+  <!-- NIGHT SCENE -->
+  <div id="night-scene" class="scene night">
+    <div id="top-bar">
+      <div id="phase-indicator"><span id="phase-dot"></span><span id="phase-text-n">黑夜线 · 策略战斗</span></div>
+      <div id="ap-display">
+        <span>AP:</span><span id="ap-orbs"></span>
+        <span id="ap-text" style="font-size:13px;margin-left:4px"></span>
+        <span id="ap-recovery-msg"></span>
+      </div>
+    </div>
+    <div id="combat-area">
+      <div id="enemy-section">
+        <div id="enemy-sprite">👹</div>
+        <div id="enemy-info">
+          <div id="enemy-name">低级恶魔</div>
+          <div id="enemy-hp-bar-outer"><div id="enemy-hp-bar-inner"></div></div>
+          <div id="enemy-hp-text">HP: 100/100</div>
+        </div>
+      </div>
+      <div id="char-info-row"></div>
+      <div id="combat-board-wrapper"><div id="combat-merge-board"></div></div>
+      <div id="synth-table-area">
+        <span class="synth-label" style="margin-right:8px">⬆ 合成台位于棋盘底部 ⬆</span>
+        <button class="game-btn btn-danger" id="combo-trigger" onclick="Game.triggerCombo()">🎵 团体组合技！</button>
+        <span id="combo-cd-text" style="color:#FF8A80;font-size:12px;margin-left:8px;display:none"></span>
+      </div>
+    </div>
+    <div id="bottom-bar">
+      <button class="game-btn btn-end-turn" id="btn-end-turn" onclick="Game.endTurn()">⏩ 结束回合</button>
+      <button class="game-btn btn-primary" id="btn-night-next" onclick="Game.advanceNightTutorial()" style="display:none">▶ 下一步</button>
+      <button class="game-btn btn-ghost" id="btn-to-day" onclick="Game.switchToDay()" style="display:none">☀️ 回到白天</button>
+      <span id="turn-counter" style="color:#aaa;font-size:13px;margin-left:8px">回合 1</span>
+    </div>
+  </div>
+
+  <!-- BUILD SCENE OVERLAY -->
+  <div id="build-scene">
+    <div style="text-align:center">
+      <div class="broken-scene" id="broken-view">🏚️<br><span style="font-size:16px;color:#888">破败的办公区</span></div>
+      <div class="renovated-scene" id="renovated-view" style="display:none">✨🏢✨<br><span style="font-size:16px;color:#4CAF50">翻新完成！</span></div>
+      <button class="hammer-btn" id="hammer-btn" onclick="Game.doRenovation()" style="display:none">🔨</button>
+      <p style="color:#666;font-size:13px;margin-top:8px" id="build-hint"></p>
+    </div>
+  </div>
+
+  <!-- DIALOG OVERLAY -->
+  <div id="dialog-overlay">
+    <div id="dialog-box">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-text"></p>
+      <button class="game-btn btn-primary" id="dialog-btn" onclick="Game.closeDialog()">确认</button>
+    </div>
+  </div>
+
+  <!-- TUTORIAL OVERLAY -->
+  <div id="tutorial-overlay"></div>
+</div>
+
+<script>
+// ============ ITEM DEFINITIONS ============
+const ITEMS = {
+  // Wood chain
+  wood:       {id:'wood',     icon:'🪵', name:'木材',   tier:1, type:'wood',    desc:'基础木料，可合成原木'},
+  log:        {id:'log',      icon:'🪓', name:'原木',   tier:2, type:'wood',    desc:'加工后的木材，可合成凳子'},
+  stool:      {id:'stool',    icon:'🪑', name:'凳子',   tier:3, type:'wood',    desc:'成品家具，可合成桌子'},
+  desk:       {id:'desk',     icon:'📦', name:'桌子',   tier:4, type:'wood',    desc:'两张凳子合成的办公桌'},
+  // Flower chain
+  flower:     {id:'flower',   icon:'🌸', name:'鲜花',   tier:1, type:'flower',  desc:'新鲜花朵，可合成花束'},
+  bouquet:    {id:'bouquet',  icon:'💐', name:'花束',   tier:2, type:'flower',  desc:'扎好的花束，可合成花瓶'},
+  vase:       {id:'vase',     icon:'🏺', name:'花瓶',   tier:3, type:'flower',  desc:'精致的花瓶'},
+  // Combat - Fire chain (Chaeyoung)
+  fire_orb:   {id:'fire_orb',   icon:'🔴', name:'火焰珠', tier:1, type:'fire',   desc:'基础火焰能量，双击普攻'},
+  fire_blast: {id:'fire_blast', icon:'🔥', name:'火焰弹', tier:2, type:'fire',   desc:'高级火焰，双击释放技能'},
+  fire_crystal:{id:'fire_crystal',icon:'💎',name:'火焰水晶',tier:3,type:'fire',  desc:'火焰技能核心'},
+  // Combat - Ice chain (Jisoo)
+  ice_orb:    {id:'ice_orb',    icon:'🔵', name:'冰霜珠', tier:1, type:'ice',    desc:'基础冰霜能量，双击普攻'},
+  ice_blast:  {id:'ice_blast',  icon:'❄️', name:'冰霜弹', tier:2, type:'ice',    desc:'高级冰霜，双击释放技能'},
+  ice_crystal:{id:'ice_crystal',icon:'💠', name:'冰霜水晶',tier:3, type:'ice',    desc:'冰霜技能核心'},
+  // Combat - Thunder chain (Lisa)
+  thunder_orb:   {id:'thunder_orb',   icon:'🟡', name:'雷电珠', tier:1, type:'thunder', desc:'基础雷电能量，双击普攻'},
+  thunder_blast: {id:'thunder_blast', icon:'⚡', name:'雷电弹', tier:2, type:'thunder', desc:'高级雷电，双击释放技能'},
+  thunder_crystal:{id:'thunder_crystal',icon:'🪩',name:'雷电水晶',tier:3,type:'thunder',desc:'雷电技能核心'},
+};
+
+// Merge recipes
+const MERGE_RECIPES = {
+  'wood+wood':            'log',
+  'log+log':              'stool',
+  'stool+stool':          'desk',
+  'flower+flower':        'bouquet',
+  'bouquet+bouquet':      'vase',
+  // Fire
+  'fire_orb+fire_orb':        'fire_blast',
+  'fire_blast+fire_blast':    'fire_crystal',
+  // Ice
+  'ice_orb+ice_orb':          'ice_blast',
+  'ice_blast+ice_blast':      'ice_crystal',
+  // Thunder
+  'thunder_orb+thunder_orb':       'thunder_blast',
+  'thunder_blast+thunder_blast':   'thunder_crystal',
+};
+
+// Item boxes (producers)
+const ITEM_BOXES = {
+  wood_pile:   {id:'wood_pile',   icon:'📦', name:'木材堆', produces:'wood',   cooldown:0, maxCooldown:1},
+  flower_basket:{id:'flower_basket',icon:'🧺',name:'花篮',  produces:'flower', cooldown:0, maxCooldown:1},
+  fire_source:  {id:'fire_source',  icon:'🔴', name:'火焰源', produces:'fire_orb', cooldown:0, maxCooldown:0},
+  ice_source:   {id:'ice_source',   icon:'🔵', name:'冰霜源', produces:'ice_orb', cooldown:0, maxCooldown:0},
+  thunder_source:{id:'thunder_source',icon:'🟡',name:'雷电源',produces:'thunder_orb',cooldown:0,maxCooldown:0},
+};
+
+// Synthesis table element mapping
+const SYNTH_ELEMENT = {fire:0, ice:1, thunder:2};
+
+// ============ GAME STATE ============
+const Game = {
+  phase: 'INTRO',
+  dayCount: 1,
+  selectedCell: null,
+  selectedCombatCell: null,
+
+  // Day board: 7x9
+  board: [],
+  boardCols: 7,
+  boardRows: 9,
+
+  // Orders
+  currentOrder: null,
+
+  // Combat
+  currentAP: 3,
+  turnCount: 1,
+  enemyMaxHP: 100,
+  enemyHP: 100,
+  comboCD: 0,
+  comboMaxCD: 3,
+  synthTableUnlocked: false,
+  tutFlags: {},
+  // Single combat board: 5x5, bottom row = synthesis slots
+  combatBoard: [],
+  combatCols: 5,
+  combatRows: 5,
+  synthSlots: [null, null, null],
+  officeRenovated: false,
+  viewMode: 'board', // 'board' or 'scene'
+  builtItems: [], // items placed via orders: 'stool', 'vase', 'desk'
+};
+
+// ============ INIT ============
+function init() {
+  Game.initDayBoard();
+  Game.initCombatBoard();
+  Game.startIntro();
+}
+window.addEventListener('DOMContentLoaded', init);
+
+Game.initDayBoard = function() {
+  Game.board = [];
+  const total = Game.boardCols * Game.boardRows;
+  for (let i = 0; i < total; i++) Game.board.push({item:null, isBox:null});
+
+  // Row 0: wood, wood, wood, wood, empty, empty, empty
+  Game.board[0] = {item:'wood', isBox:null};
+  Game.board[1] = {item:'wood', isBox:null};
+  Game.board[2] = {item:'wood', isBox:null};
+  Game.board[3] = {item:'wood', isBox:null};
+  // Row 1: wood_pile, empty, empty, flower_basket, empty, empty, empty
+  Game.board[7] = {item:null, isBox:'wood_pile'};
+  Game.board[10] = {item:null, isBox:'flower_basket'};
+  // Row 2: flower, flower, empty, empty, empty, empty, empty
+  Game.board[14] = {item:'flower', isBox:null};
+  Game.board[15] = {item:'flower', isBox:null};
+};
+
+Game.initCombatBoard = function() {
+  Game.combatBoard = [];
+  const total = Game.combatCols * Game.combatRows; // 5x5 = 25
+  for (let i = 0; i < total; i++) Game.combatBoard.push({item:null, isBox:null, isSynth:false});
+  // Row 0: three different energy sources + 2 empty
+  Game.combatBoard[0] = {item:null, isBox:'fire_source', isSynth:false};
+  Game.combatBoard[1] = {item:null, isBox:'ice_source', isSynth:false};
+  Game.combatBoard[2] = {item:null, isBox:'thunder_source', isSynth:false};
+  // Row 4 (bottom): first 3 cells are synthesis slots (indices 20,21,22)
+  Game.combatBoard[20] = {item:null, isBox:null, isSynth:true, synthIdx:0};
+  Game.combatBoard[21] = {item:null, isBox:null, isSynth:true, synthIdx:1};
+  Game.combatBoard[22] = {item:null, isBox:null, isSynth:true, synthIdx:2};
+};
+
+// ============ DAY BOARD RENDERING ============
+Game.renderDayBoard = function() {
+  const el = document.getElementById('merge-board');
+  el.innerHTML = '';
+  const total = Game.boardCols * Game.boardRows;
+  for (let i = 0; i < total; i++) {
+    const cell = Game.board[i];
+    const div = document.createElement('div');
+    div.className = 'board-cell';
+    div.setAttribute('data-idx', i);
+    if (cell.isBox) {
+      div.classList.add('item-box');
+      const box = ITEM_BOXES[cell.isBox];
+      div.innerHTML = `<div class="cell-content"><span class="cell-icon">${box.icon}</span><span class="cell-label">${box.name}</span></div>`;
+      if (box.cooldown > 0) {
+        div.classList.add('cooldown');
+        div.innerHTML += `<div class="cooldown-overlay">${box.cooldown}s</div>`;
+      }
+      div.ondblclick = (e) => { e.preventDefault(); Game.produceFromBox(i); };
+      div.onclick = () => Game.clickCell(i);
+    } else if (cell.item) {
+      const item = ITEMS[cell.item];
+      div.innerHTML = `<div class="cell-content"><span class="cell-icon">${item.icon}</span><span class="cell-label">${item.name}</span><span class="cell-tier">${'⭐'.repeat(item.tier)}</span></div>`;
+      div.onclick = () => Game.clickCell(i);
+      div.ondblclick = (e) => { e.preventDefault(); Game.doubleClickItem(i); };
+    } else {
+      div.innerHTML = '';
+      div.onclick = () => Game.clickCell(i);
+    }
+    if (Game.selectedCell === i) div.classList.add('selected');
+    el.appendChild(div);
+  }
+};
+
+// ============ COMBAT RENDERING ============
+Game.renderCombatUI = function() {
+  // Enemy
+  const hpPct = Math.max(0, (Game.enemyHP / Game.enemyMaxHP) * 100);
+  document.getElementById('enemy-hp-bar-inner').style.width = hpPct + '%';
+  document.getElementById('enemy-hp-text').textContent = `HP: ${Math.max(0,Game.enemyHP)}/${Game.enemyMaxHP}`;
+  if (hpPct <= 0) document.getElementById('enemy-sprite').textContent = '💀';
+
+  // AP orbs - show up to current turn cap
+  const turnCap = Math.min(6, 2 + Game.turnCount);
+  const orbsEl = document.getElementById('ap-orbs');
+  orbsEl.innerHTML = '';
+  for (let i = 0; i < turnCap; i++) {
+    const orb = document.createElement('span');
+    orb.className = 'ap-orb' + (i >= Game.currentAP ? ' used' : '');
+    orb.style.display = 'inline-block';
+    orbsEl.appendChild(orb);
+  }
+  document.getElementById('ap-text').textContent = `${Game.currentAP}/${turnCap}`;
+
+  // Character info row
+  const charRow = document.getElementById('char-info-row');
+  const charNames = ['蔡英', '智秀', '莉莎'];
+  const charAvatars = ['👩‍🎤','👩‍🎵','👩‍🎶'];
+  const charClasses = ['chaeyoung','jisoo','lisa'];
+  const charElements = ['🔥 火焰','❄️ 冰霜','⚡ 雷电'];
+  charRow.innerHTML = '';
+  for (let c = 0; c < 3; c++) {
+    charRow.innerHTML += `<div class="char-info-card">
+      <div class="char-avatar ${charClasses[c]}">${charAvatars[c]}</div>
+      <span class="char-name">${charNames[c]}</span>
+      <span class="char-energy">${charElements[c]}</span>
+    </div>`;
+  }
+
+  // Single combat merge board (5x5, bottom row = synthesis slots)
+  const boardEl = document.getElementById('combat-merge-board');
+  boardEl.innerHTML = '';
+  for (let i = 0; i < Game.combatBoard.length; i++) {
+    const cell = Game.combatBoard[i];
+    const div = document.createElement('div');
+    div.className = 'board-cell';
+    div.setAttribute('data-idx', i);
+    if (cell.isSynth) {
+      div.classList.add('synth-cell');
+      if (Game.synthSlots[cell.synthIdx] !== null) {
+        div.classList.add('synth-filled');
+        div.innerHTML = `<div class="cell-content"><span class="cell-icon">${['🔥','❄️','⚡'][cell.synthIdx]}</span><span class="cell-label">已就绪</span></div>`;
+      } else {
+        div.innerHTML = `<div class="cell-content"><span class="cell-icon" style="opacity:.35">⬡</span><span class="cell-label">槽${cell.synthIdx+1}</span></div>`;
+      }
+      div.onclick = () => Game.clickSynthCell(i);
+    } else if (cell.isBox) {
+      div.classList.add('item-box');
+      const box = ITEM_BOXES[cell.isBox];
+      div.innerHTML = `<div class="cell-content"><span class="cell-icon">${box.icon}</span><span class="cell-label">${box.name}</span></div>`;
+      div.ondblclick = (e) => { e.preventDefault(); Game.produceCombatItem(i); };
+      div.onclick = () => Game.clickCombatCell(i);
+    } else if (cell.item) {
+      const item = ITEMS[cell.item];
+      div.innerHTML = `<div class="cell-content"><span class="cell-icon">${item.icon}</span><span class="cell-label">${item.name}</span><span class="cell-tier">${'⭐'.repeat(item.tier)}</span></div>`;
+      div.onclick = () => Game.clickCombatCell(i);
+      div.ondblclick = (e) => { e.preventDefault(); Game.doubleClickCombatItem(i); };
+    } else {
+      div.innerHTML = '';
+      div.onclick = () => Game.clickCombatCell(i);
+    }
+    if (Game.selectedCombatCell === i) div.classList.add('selected');
+    boardEl.appendChild(div);
+  }
+
+  // Synth area visibility + combo button
+  const synthArea = document.getElementById('synth-table-area');
+  if (Game.synthTableUnlocked) synthArea.classList.add('unlocked');
+  else synthArea.classList.remove('unlocked');
+  const comboBtn = document.getElementById('combo-trigger');
+  const allFilled = Game.synthSlots.every(s => s !== null);
+  if (allFilled && Game.comboCD <= 0) comboBtn.classList.add('ready');
+  else comboBtn.classList.remove('ready');
+  // Combo CD text
+  const cdText = document.getElementById('combo-cd-text');
+  if (Game.comboCD > 0 && Game.synthTableUnlocked) {
+    cdText.style.display = 'inline';
+    cdText.textContent = `冷却中 ${Game.comboCD}回合`;
+  } else {
+    cdText.style.display = 'none';
+  }
+
+  document.getElementById('turn-counter').textContent = `回合 ${Game.turnCount}`;
+};
+
+// ============ DAY BOARD INTERACTIONS ============
+Game.clickCell = function(idx) {
+  if (Game.phase.startsWith('NIGHT')) return;
+  const cell = Game.board[idx];
+
+  if (cell.isBox && ITEM_BOXES[cell.isBox].cooldown <= 0) {
+    Game.produceFromBox(idx);
+    return;
+  }
+
+  if (Game.selectedCell === null) {
+    if (cell.item) { Game.selectedCell = idx; Game.renderDayBoard(); }
+    return;
+  }
+
+  if (Game.selectedCell === idx) {
+    Game.selectedCell = null;
+    Game.renderDayBoard();
+    return;
+  }
+
+  const selCell = Game.board[Game.selectedCell];
+
+  // Move item to empty cell
+  if (!cell.item && !cell.isBox && selCell.item) {
+    cell.item = selCell.item;
+    selCell.item = null;
+    Game.selectedCell = null;
+    Game.renderDayBoard();
+    Game.checkTutorialProgress();
+    return;
+  }
+
+  // Merge same items
+  if (selCell.item && cell.item && selCell.item === cell.item) {
+    const recipeKey = selCell.item + '+' + cell.item;
+    const result = MERGE_RECIPES[recipeKey];
+    if (result) {
+      selCell.item = null;
+      cell.item = result;
+      Game.selectedCell = null;
+      Game.showMergeEffect(idx, 'merge-board');
+      Game.renderDayBoard();
+      Game.checkTutorialProgress();
+      return;
+    }
+  }
+
+  if (cell.item) {
+    Game.selectedCell = idx;
+    Game.renderDayBoard();
+  } else if (cell.isBox) {
+    Game.selectedCell = null;
+    Game.renderDayBoard();
+  }
+};
+
+Game.doubleClickItem = function(idx) { Game.openInfoPanel(idx); };
+
+Game.produceFromBox = function(idx) {
+  const cell = Game.board[idx];
+  if (!cell.isBox) return;
+  const box = ITEM_BOXES[cell.isBox];
+  if (box.cooldown > 0) return;
+
+  const total = Game.boardCols * Game.boardRows;
+  const row = Math.floor(idx / Game.boardCols);
+  const col = idx % Game.boardCols;
+  const directions = [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+  for (const [dr, dc] of directions) {
+    const nr = row + dr, nc = col + dc;
+    const ni = nr * Game.boardCols + nc;
+    if (nr >= 0 && nr < Game.boardRows && nc >= 0 && nc < Game.boardCols && ni < total) {
+      if (!Game.board[ni].item && !Game.board[ni].isBox) {
+        Game.board[ni].item = box.produces;
+        box.cooldown = box.maxCooldown;
+        Game.renderDayBoard();
+        setTimeout(() => { box.cooldown = 0; Game.renderDayBoard(); }, box.maxCooldown * 1000);
+        Game.checkTutorialProgress();
+        return;
+      }
+    }
+  }
+};
+
+// ============ COMBAT INTERACTIONS ============
+Game.clickCombatCell = function(idx) {
+  if (!Game.phase.startsWith('NIGHT') && Game.phase !== 'FREE_PLAY') return;
+  if (Game.enemyHP <= 0) return;
+  const cell = Game.combatBoard[idx];
+  if (cell.isSynth) return; // synth cells handled by clickSynthCell
+
+  // Single-click on item box to produce (mobile friendly)
+  if (cell.isBox && Game.currentAP > 0) {
+    Game.produceCombatItem(idx);
+    return;
+  }
+
+  if (Game.selectedCombatCell === null) {
+    if (cell.item) { Game.selectedCombatCell = idx; Game.renderCombatUI(); }
+    return;
+  }
+
+  if (Game.selectedCombatCell === idx) {
+    Game.selectedCombatCell = null;
+    Game.renderCombatUI();
+    return;
+  }
+
+  const selCell = Game.combatBoard[Game.selectedCombatCell];
+
+  // Merge same items first (only if both are not synth)
+  if (selCell.item && cell.item && selCell.item === cell.item) {
+    const recipeKey = selCell.item + '+' + cell.item;
+    const result = MERGE_RECIPES[recipeKey];
+    if (result) {
+      selCell.item = null;
+      cell.item = result;
+      Game.selectedCombatCell = null;
+      Game.showMergeEffect(idx, 'combat-merge-board');
+      Game.renderCombatUI();
+      Game.checkTutorialProgress();
+      return;
+    }
+  }
+
+  if (cell.item) {
+    Game.selectedCombatCell = idx;
+  } else {
+    Game.selectedCombatCell = null;
+  }
+  Game.renderCombatUI();
+};
+
+// Click on synthesis slot cell (on the board)
+Game.clickSynthCell = function(idx) {
+  const cell = Game.combatBoard[idx];
+  if (!cell.isSynth) return;
+  const slotIdx = cell.synthIdx;
+
+  // If slot has item, return it to a free cell
+  if (Game.synthSlots[slotIdx] !== null) {
+    const itemId = Game.synthSlots[slotIdx];
+    for (let i = 0; i < Game.combatBoard.length; i++) {
+      const c = Game.combatBoard[i];
+      if (!c.item && !c.isBox && !c.isSynth) {
+        c.item = itemId;
+        break;
+      }
+    }
+    Game.synthSlots[slotIdx] = null;
+    Game.renderCombatUI();
+    return;
+  }
+
+  // If player has an item selected, try to place it in this slot
+  if (Game.selectedCombatCell !== null) {
+    const selCell = Game.combatBoard[Game.selectedCombatCell];
+    if (selCell.item) {
+      const item = ITEMS[selCell.item];
+      if (item.tier >= 2 && SYNTH_ELEMENT[item.type] === slotIdx) {
+        Game.synthSlots[slotIdx] = selCell.item;
+        selCell.item = null;
+        Game.selectedCombatCell = null;
+        Game.renderCombatUI();
+        Game.checkTutorialProgress();
+        return;
+      }
+    }
+    // Wrong element - deselect
+    Game.selectedCombatCell = null;
+    Game.renderCombatUI();
+  }
+};
+
+Game.produceCombatItem = function(idx) {
+  if (Game.currentAP <= 0) return;
+  const cell = Game.combatBoard[idx];
+  if (!cell.isBox) return;
+  const box = ITEM_BOXES[cell.isBox];
+  // Find empty cell in combat board (skip boxes and synth slots)
+  for (let i = 0; i < Game.combatBoard.length; i++) {
+    if (!Game.combatBoard[i].item && !Game.combatBoard[i].isBox && !Game.combatBoard[i].isSynth) {
+      Game.combatBoard[i].item = box.produces;
+      Game.currentAP--;
+      Game.renderCombatUI();
+      Game.checkTutorialProgress();
+      return;
+    }
+  }
+};
+
+Game.doubleClickCombatItem = function(idx) {
+  if (Game.enemyHP <= 0) return;
+  const cell = Game.combatBoard[idx];
+  if (!cell.item || cell.isSynth) return;
+  const item = ITEMS[cell.item];
+
+  // In NIGHT_COMBO: prevent double-click, items go to synth slots only
+  if (Game.phase === 'NIGHT_COMBO') {
+    Game.showTutorialTip('请将水晶点击选中后，拖放到下方合成台槽位！不要直接使用！');
+    return;
+  }
+
+  // In NIGHT_SKILL: prevent basic attacks, force skill usage
+  if (Game.phase === 'NIGHT_SKILL' && item.tier === 1) {
+    Game.showTutorialTip('请先将两个能量珠合并为能量弹，再双击能量弹释放技能！');
+    return;
+  }
+
+  let dmg = 0, effectLabel = '';
+  if (item.tier === 1) { dmg = 8 + Math.floor(Math.random() * 5); effectLabel = '普攻'; }
+  else if (item.tier === 2) { dmg = 20 + Math.floor(Math.random() * 10); effectLabel = '技能'; }
+  else if (item.tier === 3) { dmg = 40 + Math.floor(Math.random() * 15); effectLabel = '大招'; }
+
+  Game.enemyHP -= dmg;
+  if (Game.enemyHP < 0) Game.enemyHP = 0;
+  cell.item = null;
+  if (item.tier === 1) Game.tutFlags.basicAttacked = true;
+  if (item.tier >= 2) Game.tutFlags.skillUsed = true;
+  Game.showDamageNumber(dmg, effectLabel);
+  Game.renderCombatUI();
+  Game.checkTutorialProgress();
+};
+
+Game.triggerCombo = function() {
+  if (Game.comboCD > 0) return;
+  if (!Game.synthSlots.every(s => s !== null)) return;
+
+  const dmg = 80 + Math.floor(Math.random() * 30);
+  Game.enemyHP -= dmg;
+  if (Game.enemyHP < 0) Game.enemyHP = 0;
+  Game.comboCD = Game.comboMaxCD + 1;
+  Game.synthSlots = [null, null, null];
+  Game.tutFlags.comboUsed = true;
+  Game.showDamageNumber(dmg, '💥团体组合技');
+  Game.renderCombatUI();
+  Game.checkTutorialProgress();
+};
+
+Game.endTurn = function() {
+  if (Game.enemyHP <= 0) return;
+  const oldAP = Game.currentAP;
+  Game.turnCount++;
+  // AP cap grows each turn: turn1=3, turn2=4, turn3=5, turn4+=6
+  const turnCap = Math.min(6, 2 + Game.turnCount);
+  Game.currentAP = turnCap;
+  const recovered = Game.currentAP - oldAP;
+
+  if (Game.comboCD > 0) Game.comboCD--;
+  if (Game.turnCount >= 4 && !Game.synthTableUnlocked) Game.synthTableUnlocked = true;
+
+  if (recovered > 0) {
+    const msgEl = document.getElementById('ap-recovery-msg');
+    msgEl.textContent = '+' + recovered;
+    msgEl.className = 'ap-recovery';
+    setTimeout(() => { msgEl.textContent = ''; }, 1500);
+  }
+
+  Game.renderCombatUI();
+  Game.checkTutorialProgress();
+};
+
+// ============ EFFECTS ============
+Game.showMergeEffect = function(idx, boardId) {
+  const cell = document.querySelector(`#${boardId} .board-cell[data-idx="${idx}"]`);
+  if (!cell) return;
+  const rect = cell.getBoundingClientRect();
+  const container = document.getElementById('game-container');
+  const cRect = container.getBoundingClientRect();
+  const fx = document.createElement('div');
+  fx.className = 'merge-effect';
+  fx.textContent = '✨';
+  fx.style.left = (rect.left - cRect.left + rect.width/2 - 15) + 'px';
+  fx.style.top = (rect.top - cRect.top) + 'px';
+  container.appendChild(fx);
+  setTimeout(() => fx.remove(), 500);
+};
+
+Game.showDamageNumber = function(dmg, label) {
+  const enemyEl = document.getElementById('enemy-sprite');
+  const container = document.getElementById('game-container');
+  const eRect = enemyEl.getBoundingClientRect();
+  const cRect = container.getBoundingClientRect();
+  const fx = document.createElement('div');
+  fx.className = 'damage-number';
+  fx.textContent = (label ? label + ' ' : '') + '-' + dmg;
+  fx.style.left = (eRect.left - cRect.left + eRect.width/2 - 30) + 'px';
+  fx.style.top = (eRect.top - cRect.top) + 'px';
+  container.appendChild(fx);
+  setTimeout(() => fx.remove(), 800);
+};
+
+// ============ INFO PANEL ============
+Game.openInfoPanel = function(itemId) {
+  if (typeof itemId === 'number') itemId = Game.board[itemId]?.item;
+  if (!itemId && Game.selectedCell !== null) itemId = Game.board[Game.selectedCell]?.item;
+  if (!itemId && Game.currentOrder) itemId = Game.currentOrder.itemId;
+  if (!itemId || !ITEMS[itemId]) return;
+
+  const targetItem = ITEMS[itemId];
+  const panel = document.getElementById('info-panel');
+  const content = document.getElementById('info-panel-content');
+
+  let html = `<h3>${targetItem.icon} ${targetItem.name} <span style="font-size:12px;color:#999">${'⭐'.repeat(targetItem.tier)}</span></h3>`;
+  html += `<p style="font-size:13px;color:#888;margin-bottom:10px">${targetItem.desc}</p>`;
+
+  html += `<div class="merge-path"><strong>合成路径：</strong><br>`;
+  const chain = Game.buildMergeChain(itemId);
+  if (chain.length >= 2) {
+    html += `<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:6px">`;
+    for (let i = 0; i < chain.length; i++) {
+      html += `<span class="item-badge">${chain[i].icon} ${chain[i].name}</span>`;
+      if (i < chain.length - 1) html += ` <span class="arrow">→</span> `;
+    }
+    html += `</div>`;
+    html += `<div style="margin-top:8px;font-size:12px;color:#888">`;
+    for (let i = 1; i < chain.length; i++) {
+      html += `2x ${chain[i-1].icon}${chain[i-1].name} → ${chain[i].icon}${chain[i].name}<br>`;
+    }
+    html += `</div>`;
+  } else {
+    html += `<span style="color:#999">基础材料，由道具箱产出</span>`;
+  }
+  html += `</div>`;
+
+  // What this can make
+  html += `<div class="merge-path" style="margin-top:8px"><strong>可合成：</strong><br>`;
+  let canMake = false;
+  for (const [key, result] of Object.entries(MERGE_RECIPES)) {
+    const parts = key.split('+');
+    if (parts[0] === itemId && parts[0] === parts[1]) {
+      html += `<span class="item-badge">2x ${targetItem.icon} ${targetItem.name}</span> → <span class="item-badge">${ITEMS[result]?.icon||'?'} ${ITEMS[result]?.name||result}</span>`;
+      canMake = true;
+    }
+  }
+  if (!canMake) html += `<span style="color:#999">已是最高级，无法继续合成</span>`;
+  html += `</div>`;
+
+  // Item box source
+  const baseItem = chain[0];
+  if (baseItem) {
+    html += `<div class="merge-path" style="margin-top:8px"><strong>产出道具箱：</strong><br>`;
+    for (const [boxId, box] of Object.entries(ITEM_BOXES)) {
+      if (box.produces === baseItem.id) {
+        html += `<span class="item-badge">${box.icon} ${box.name} → ${baseItem.icon}${baseItem.name}</span>`;
+      }
+    }
+    html += `</div>`;
+  }
+
+  content.innerHTML = html;
+  panel.classList.add('open');
+  document.getElementById('btn-info').style.display = 'inline-block';
+};
+
+Game.buildMergeChain = function(targetId) {
+  const chain = [ITEMS[targetId]];
+  let current = targetId;
+  while (true) {
+    let found = false;
+    for (const [key, result] of Object.entries(MERGE_RECIPES)) {
+      if (result === current) {
+        const parts = key.split('+');
+        if (parts[0] === parts[1]) {
+          chain.unshift(ITEMS[parts[0]]);
+          current = parts[0];
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found) break;
+  }
+  return chain;
+};
+
+Game.closeInfoPanel = function() {
+  document.getElementById('info-panel').classList.remove('open');
+};
+
+// ============ BUILD RENOVATION ============
+Game.showBuildScene = function() {
+  document.getElementById('build-scene').classList.add('show');
+  document.getElementById('hammer-btn').style.display = 'block';
+  document.getElementById('build-hint').textContent = '点击锤子翻新办公区！';
+};
+
+Game.doRenovation = function() {
+  Game.officeRenovated = true;
+  document.getElementById('broken-view').style.display = 'none';
+  document.getElementById('renovated-view').style.display = 'block';
+  document.getElementById('hammer-btn').style.display = 'none';
+  document.getElementById('build-hint').textContent = '翻新完成！星耀娱乐焕然一新 ✨';
+  setTimeout(() => {
+    document.getElementById('build-scene').classList.remove('show');
+    document.getElementById('broken-view').style.display = 'block';
+    document.getElementById('renovated-view').style.display = 'none';
+    Game.advanceDayTutorial();
+  }, 2000);
+};
+
+// ============ DIALOG ============
+Game.showDialog = function(title, text, callback) {
+  document.getElementById('dialog-title').textContent = title;
+  document.getElementById('dialog-text').textContent = text;
+  document.getElementById('dialog-overlay').classList.add('show');
+  Game._dialogCallback = callback;
+};
+
+Game.closeDialog = function() {
+  document.getElementById('dialog-overlay').classList.remove('show');
+  if (Game._dialogCallback) {
+    const cb = Game._dialogCallback;
+    Game._dialogCallback = null;
+    setTimeout(cb, 200);
+  }
+};
+
+// ============ TUTORIAL SYSTEM ============
+Game.advanceDayTutorial = function() {
+  switch (Game.phase) {
+    case 'INTRO': break; // handled by dialog callback
+    case 'DAY_MERGE': Game.startItemBoxTutorial(); break;
+    case 'DAY_ITEMBOX': Game.startInfoTutorial(); break;
+    case 'DAY_INFO': Game.startBuildTutorial(); break;
+    case 'DAY_BUILD': Game.transitionToNight(); break;
+    default: break;
+  }
+};
+
+Game.startIntro = function() {
+  Game.phase = 'INTRO';
+  Game.showDialog(
+    'KPOP猎魔女团',
+    '你是"大守护者"的继承人。\n\n恶魔在夜晚现身吸食人类灵魂，\n女团通过演唱歌曲汇集人心，\n形成抵挡恶魔入侵的保护屏障。\n\n因猎魔女团数量匮乏，\n你决定成立现代娱乐公司——\n"星耀娱乐"，兼任经纪人！\n\n白天经营公司，培养偶像；\n夜晚指挥女团，猎杀恶魔！',
+    () => {
+      Game.phase = 'DAY_MERGE';
+      Game.currentOrder = {itemId:'stool', npcText:'我需要一张凳子放在办公室，能帮我做一个吗？', submitted:false};
+      Game.updateNPC();
+      Game.renderDayBoard();
+      Game.showTutorialTip(
+        '将两个相同的物品合并！\n点击 🪵木材 → 再点另一个 🪵木材 → 🪓原木\n继续合成 🪓原木 → 🪑凳子\n（点击NPC需求框里的物品可查看合成路径）',
+        'board-container', () => {}
+      );
+      document.getElementById('btn-next-step').style.display = 'none';
+    }
+  );
+};
+
+Game.startItemBoxTutorial = function() {
+  Game.phase = 'DAY_ITEMBOX';
+  document.getElementById('btn-next-step').style.display = 'none';
+  Game.board = [];
+  const total = Game.boardCols * Game.boardRows;
+  for (let i = 0; i < total; i++) Game.board.push({item:null, isBox:null});
+  Game.board[10] = {item:null, isBox:'flower_basket'};
+  Game.selectedCell = null;
+  Game.currentOrder = {itemId:'vase', npcText:'办公室需要装饰，请帮我做一个花瓶！', submitted:false};
+  Game.updateNPC();
+  Game.renderDayBoard();
+  Game.showTutorialTip(
+    '双击 🧺花篮（道具箱）产出 🌸鲜花\n将鲜花合成为 💐花束，再合成 🏺花瓶',
+    'board-container', () => {}
+  );
+};
+
+Game.startInfoTutorial = function() {
+  Game.phase = 'DAY_INFO';
+  document.getElementById('btn-next-step').style.display = 'none';
+  Game.board = [];
+  const total = Game.boardCols * Game.boardRows;
+  for (let i = 0; i < total; i++) Game.board.push({item:null, isBox:null});
+  // 8 wood + wood_pile = enough for wood→log→stool→desk
+  Game.board[7] = {item:null, isBox:'wood_pile'};
+  for (let i = 0; i < 8; i++) Game.board[i] = {item:'wood', isBox:null};
+  Game.selectedCell = null;
+  Game.currentOrder = {itemId:'desk', npcText:'还需要一张桌子！点击需求物品可查看合成路径~', submitted:false};
+  Game.updateNPC();
+  Game.renderDayBoard();
+  document.getElementById('btn-info').style.display = 'inline-block';
+  Game.showTutorialTip(
+    '点击NPC需求框里的 📦桌子 即可查看合成路径\n木材→原木→凳子→桌子\n（点击需求物品查看完整合成链）',
+    'npc-area', () => {}
+  );
+};
+
+Game.startBuildTutorial = function() {
+  Game.phase = 'DAY_BUILD';
+  document.getElementById('btn-next-step').style.display = 'none';
+  Game.currentOrder = null;
+  Game.updateNPC();
+  document.getElementById('npc-dialog').textContent = '太棒了！公司需要的家具都齐了，让我们翻新一下办公区吧！';
+  document.getElementById('btn-next-step').style.display = 'none';
+  document.getElementById('btn-info').style.display = 'none';
+  Game.showBuildScene();
+};
+
+Game.transitionToNight = function() {
+  Game.phase = 'NIGHT_INTRO';
+  document.getElementById('day-scene').classList.remove('active');
+  document.getElementById('night-scene').classList.add('active');
+  Game.showDialog(
+    '黑夜降临',
+    '夜晚来临，你通过大守护者传承的宝镜\n感应到了恶魔的踪迹……\n\n"初级恶魔出现在城市边缘！"\n\n你迅速召集女团成员，\n准备迎战！',
+    () => { Game.startNightBasicTutorial(); }
+  );
+};
+
+Game.startNightBasicTutorial = function() {
+  Game.phase = 'NIGHT_BASIC';
+  Game.tutFlags = {};
+  Game.currentAP = 1;
+  Game.turnCount = 1;
+  Game.enemyHP = 100;
+  Game.enemyMaxHP = 100;
+  Game.synthTableUnlocked = false;
+  Game.comboCD = 0;
+  Game.synthSlots = [null, null, null];
+  Game.initCombatBoard();
+  Game.selectedCombatCell = null;
+  document.getElementById('enemy-sprite').textContent = '👹';
+  document.getElementById('btn-night-next').style.display = 'none';
+  document.getElementById('btn-end-turn').style.display = 'inline-block';
+  document.getElementById('combo-trigger').classList.remove('ready');
+  Game.renderCombatUI();
+  Game.showTutorialTip(
+    '第1回合 | AP:1\n棋盘第一排有三个能量源：\n🔴火焰源(蔡英) 🔵冰霜源(智秀) 🟡雷电源(莉莎)\n消耗1AP点击能量源 → 产出能量珠\n再双击能量珠对恶魔发动普攻！'
+  );
+};
+
+Game.startNightSkillTutorial = function() {
+  Game.phase = 'NIGHT_SKILL';
+  Game.tutFlags = {};
+  Game.currentAP = 2;
+  Game.turnCount = 2;
+  document.getElementById('btn-night-next').style.display = 'none';
+  document.getElementById('btn-end-turn').style.display = 'inline-block';
+  Game.renderCombatUI();
+  Game.showTutorialTip(
+    '第2回合 | AP:2\n现在尝试合成技能：\n将两个同色能量珠合并 → 能量弹\n双击能量弹释放角色专属技能！\n（禁止使用普攻，请先合成再释放技能）'
+  );
+};
+
+Game.startNightComboTutorial = function() {
+  Game.phase = 'NIGHT_COMBO';
+  Game.tutFlags = {};
+  Game.synthTableUnlocked = true;
+  Game.currentAP = 0;
+  Game.turnCount = 3;
+  Game.enemyHP = 50;
+  document.getElementById('btn-night-next').style.display = 'none';
+  document.getElementById('combo-trigger').classList.remove('ready');
+  // Clear board and pre-place three crystals
+  Game.initCombatBoard();
+  // Place fire_crystal, ice_crystal, thunder_crystal on the board
+  const crystals = ['fire_crystal', 'ice_crystal', 'thunder_crystal'];
+  for (let c = 0; c < 3; c++) {
+    // Find empty non-synth, non-box cell
+    for (let j = 5; j < 20; j++) {
+      const cell = Game.combatBoard[j];
+      if (!cell.isBox && !cell.isSynth && !cell.item) {
+        cell.item = crystals[c];
+        break;
+      }
+    }
+  }
+  Game.selectedCombatCell = null;
+  document.getElementById('btn-end-turn').style.display = 'none';
+  Game.renderCombatUI();
+  Game.showTutorialTip(
+    '第3回合 | AP:0\n棋盘上已准备好三种水晶！\n🔥火焰水晶 💠冰霜水晶 🪩雷电水晶\n点击水晶选中 → 再点击棋盘底部合成台槽位\n凑齐三种后点击 🎵团体组合技 击败恶魔！\n（禁止直接双击水晶使用）'
+  );
+};
+
+Game.advanceNightTutorial = function() {
+  document.getElementById('btn-night-next').style.display = 'none';
+  document.getElementById('btn-night-next').textContent = '▶ 下一步';
+  switch (Game.phase) {
+    case 'NIGHT_BASIC': Game.startNightSkillTutorial(); break;
+    case 'NIGHT_SKILL': Game.startNightComboTutorial(); break;
+    case 'NIGHT_COMBO': Game.endTutorial(); break;
+    default: break;
+  }
+};
+
+Game.checkTutorialProgress = function() {
+  const overlay = document.getElementById('tutorial-overlay');
+  switch (Game.phase) {
+    case 'DAY_MERGE':
+    case 'DAY_ITEMBOX':
+    case 'DAY_INFO':
+    case 'FREE_PLAY':
+      if (document.getElementById('day-scene').classList.contains('active')) {
+        Game.updateNPC();
+      }
+      if (Game.enemyHP <= 0 && document.getElementById('night-scene').classList.contains('active')) {
+        document.getElementById('enemy-sprite').textContent = '💀';
+        document.getElementById('btn-end-turn').style.display = 'none';
+        document.getElementById('btn-to-day').style.display = 'inline-block';
+        document.getElementById('btn-to-day').textContent = '🎉 胜利！回到白天';
+      }
+      break;
+    case 'NIGHT_BASIC':
+      if (Game.tutFlags.basicAttacked) {
+        overlay.classList.remove('show'); overlay.innerHTML = '';
+        document.getElementById('btn-night-next').style.display = 'inline-block';
+      }
+      break;
+    case 'NIGHT_SKILL':
+      if (Game.tutFlags.skillUsed) {
+        overlay.classList.remove('show'); overlay.innerHTML = '';
+        document.getElementById('btn-night-next').style.display = 'inline-block';
+      }
+      break;
+    case 'NIGHT_COMBO':
+      if (Game.enemyHP <= 0) {
+        overlay.classList.remove('show'); overlay.innerHTML = '';
+        document.getElementById('btn-night-next').style.display = 'inline-block';
+        document.getElementById('btn-night-next').textContent = '🎉 完成引导';
+      }
+      break;
+  }
+};
+
+// ============ ORDER SYSTEM ============
+Game.submitOrderManual = function() {
+  if (!Game.currentOrder || Game.currentOrder.submitted) return;
+  let foundIdx = -1;
+  for (let i = 0; i < Game.board.length; i++) {
+    if (Game.board[i].item === Game.currentOrder.itemId) { foundIdx = i; break; }
+  }
+  if (foundIdx === -1) return;
+  Game.board[foundIdx].item = null;
+  Game.currentOrder.submitted = true;
+  // Track built item for scene view
+  if (!Game.builtItems.includes(Game.currentOrder.itemId)) {
+    Game.builtItems.push(Game.currentOrder.itemId);
+  }
+  document.getElementById('npc-dialog').textContent = '太好了！这正是我需要的！✅';
+  document.getElementById('npc-red-dot').classList.remove('show');
+  document.getElementById('btn-submit-order').style.display = 'none';
+  Game.selectedCell = null;
+  Game.renderDayBoard();
+  if (Game.phase === 'FREE_PLAY') {
+    setTimeout(() => {
+      const orders = [
+        {itemId:'stool', npcText:'还需要一张凳子，能再做一个吗？'},
+        {itemId:'vase', npcText:'再帮我做一个花瓶吧~'},
+        {itemId:'desk', npcText:'办公室还缺一张桌子！'},
+      ];
+      Game.currentOrder = orders[Math.floor(Math.random() * orders.length)];
+      Game.currentOrder.submitted = false;
+      Game.updateNPC();
+    }, 1500);
+  } else {
+    setTimeout(() => {
+      document.getElementById('btn-next-step').style.display = 'inline-block';
+    }, 500);
+  }
+};
+
+Game.updateNPC = function() {
+  const submitBtn = document.getElementById('btn-submit-order');
+  if (Game.currentOrder && !Game.currentOrder.submitted) {
+    const item = ITEMS[Game.currentOrder.itemId];
+    document.getElementById('npc-dialog').innerHTML =
+      Game.currentOrder.npcText +
+      `<span id="npc-order-item" onclick="Game.openInfoPanel('${Game.currentOrder.itemId}')" title="点击查看合成路径"><span class="item-icon">${item.icon}</span>${item.name}</span>`;
+    document.getElementById('npc-red-dot').classList.add('show');
+    let hasItem = false;
+    if (Game.board) {
+      for (const cell of Game.board) {
+        if (cell.item === Game.currentOrder.itemId) hasItem = true;
+      }
+    }
+    submitBtn.style.display = hasItem ? 'inline-block' : 'none';
+  } else if (Game.currentOrder && Game.currentOrder.submitted) {
+    document.getElementById('npc-red-dot').classList.remove('show');
+    submitBtn.style.display = 'none';
+  } else {
+    document.getElementById('npc-dialog').textContent = '继续加油！';
+    document.getElementById('npc-red-dot').classList.remove('show');
+    submitBtn.style.display = 'none';
+  }
+};
+
+Game.endTutorial = function() {
+  Game.phase = 'FREE_PLAY';
+  Game.showDialog(
+    '新手引导完成！',
+    '恭喜！你已经掌握了：\n✅ 白昼线：合成经营，完成订单，翻新建筑\n✅ 黑夜线：AP战斗，技能合成，团体组合技\n\n现在可以自由探索星耀娱乐的世界了！',
+    () => {
+      document.getElementById('night-scene').classList.remove('active');
+      document.getElementById('day-scene').classList.add('active');
+      Game.viewMode = 'board';
+      document.getElementById('board-container').style.display = '';
+      document.getElementById('scene-container').style.display = 'none';
+      document.getElementById('btn-toggle-view').textContent = '🏢 场景';
+      Game.dayCount++;
+      document.getElementById('day-counter').textContent = '第' + Game.dayCount + '天';
+      Game.initDayBoard();
+      Game.selectedCell = null;
+      Game.currentOrder = null;
+      Game.updateNPC();
+      document.getElementById('npc-dialog').textContent = '欢迎回来！现在可以自由经营啦~';
+      document.getElementById('btn-next-step').style.display = 'none';
+      document.getElementById('btn-info').style.display = 'inline-block';
+      document.getElementById('btn-to-night').style.display = 'inline-block';
+      document.getElementById('btn-toggle-view').style.display = 'inline-block';
+      Game.renderDayBoard();
+    }
+  );
+};
+
+Game.toggleView = function() {
+  if (Game.viewMode === 'board') {
+    Game.viewMode = 'scene';
+    document.getElementById('board-container').style.display = 'none';
+    document.getElementById('scene-container').style.display = '';
+    document.getElementById('btn-toggle-view').textContent = '📋 棋盘';
+    Game.renderScene();
+  } else {
+    Game.viewMode = 'board';
+    document.getElementById('board-container').style.display = '';
+    document.getElementById('scene-container').style.display = 'none';
+    document.getElementById('btn-toggle-view').textContent = '🏢 场景';
+  }
+};
+
+Game.renderScene = function() {
+  const el = document.getElementById('scene-content');
+  const renovated = Game.officeRenovated;
+  const items = Game.builtItems;
+  const hasItem = (id) => items.includes(id);
+
+  let bg = renovated
+    ? 'background:linear-gradient(180deg,#FFF8E1 0%,#FFE0B2 100%);border-radius:16px;padding:24px;min-height:300px'
+    : 'background:linear-gradient(180deg,#BDBDBD 0%,#9E9E9E 100%);border-radius:16px;padding:24px;min-height:300px';
+
+  let html = `<div style="${bg}">`;
+  html += renovated
+    ? '<div style="font-size:48px;margin-bottom:8px">✨🏢✨</div><h3 style="color:#E65100">星耀娱乐 · 已翻新</h3>'
+    : '<div style="font-size:48px;margin-bottom:8px">🏚️</div><h3 style="color:#666">星耀娱乐 · 待翻新</h3>';
+
+  html += '<div style="display:flex;justify-content:center;gap:30px;margin-top:20px;flex-wrap:wrap">';
+
+  // Desk area
+  html += `<div style="text-align:center;padding:16px;border-radius:12px;${renovated?'background:rgba(255,255,255,.6)':'background:rgba(0,0,0,.1)'}">`;
+  html += `<div style="font-size:40px">${hasItem('desk')?'📦':'⬜'}</div>`;
+  html += `<div style="font-size:13px;margin-top:4px;color:${hasItem('desk')?'#333':'#999'}">桌子${hasItem('desk')?'✅':'❌'}</div>`;
+  html += '</div>';
+
+  // Stool area
+  html += `<div style="text-align:center;padding:16px;border-radius:12px;${renovated?'background:rgba(255,255,255,.6)':'background:rgba(0,0,0,.1)'}">`;
+  html += `<div style="font-size:40px">${hasItem('stool')?'🪑':'⬜'}</div>`;
+  html += `<div style="font-size:13px;margin-top:4px;color:${hasItem('stool')?'#333':'#999'}">凳子${hasItem('stool')?'✅':'❌'}</div>`;
+  html += '</div>';
+
+  // Vase area
+  html += `<div style="text-align:center;padding:16px;border-radius:12px;${renovated?'background:rgba(255,255,255,.6)':'background:rgba(0,0,0,.1)'}">`;
+  html += `<div style="font-size:40px">${hasItem('vase')?'🏺':'⬜'}</div>`;
+  html += `<div style="font-size:13px;margin-top:4px;color:${hasItem('vase')?'#333':'#999'}">花瓶${hasItem('vase')?'✅':'❌'}</div>`;
+  html += '</div>';
+
+  html += '</div>';
+
+  // Item checklist
+  html += '<div style="margin-top:16px;font-size:13px;color:#666">已交付家具：';
+  const allItems = ['stool','vase','desk'];
+  const names = {stool:'🪑凳子', vase:'🏺花瓶', desk:'📦桌子'};
+  html += allItems.map(id => items.includes(id) ? names[id] : '<span style="opacity:.4">'+names[id]+'</span>').join(' / ');
+  html += '</div>';
+
+  html += '</div>';
+  el.innerHTML = html;
+};
+
+Game.showTutorialTip = function(text) {
+  const overlay = document.getElementById('tutorial-overlay');
+  overlay.innerHTML = '';
+  overlay.classList.add('show');
+  const msg = document.createElement('div');
+  msg.className = 'tutorial-msg';
+  msg.innerHTML = text.replace(/\n/g, '<br>') +
+    '<br><button class="tut-close" onclick="document.getElementById(\'tutorial-overlay\').classList.remove(\'show\')">知道了</button>';
+  overlay.appendChild(msg);
+};
+
+// ============ FREE PLAY SWITCHING ============
+Game.switchToDay = function() {
+  Game.phase = 'FREE_PLAY';
+  document.getElementById('night-scene').classList.remove('active');
+  document.getElementById('day-scene').classList.add('active');
+  // Reset view to board
+  Game.viewMode = 'board';
+  document.getElementById('board-container').style.display = '';
+  document.getElementById('scene-container').style.display = 'none';
+  document.getElementById('btn-toggle-view').textContent = '🏢 场景';
+  document.getElementById('btn-to-day').style.display = 'none';
+  document.getElementById('btn-next-step').style.display = 'none';
+  document.getElementById('btn-info').style.display = 'inline-block';
+  document.getElementById('btn-to-night').style.display = 'inline-block';
+  document.getElementById('btn-toggle-view').style.display = 'inline-block';
+  Game.dayCount++;
+  document.getElementById('day-counter').textContent = '第' + Game.dayCount + '天';
+  Game.initDayBoard();
+  Game.selectedCell = null;
+  Game.currentOrder = null;
+  Game.updateNPC();
+  document.getElementById('npc-dialog').textContent = '新的一天！继续经营公司，培养偶像吧~';
+  Game.renderDayBoard();
+};
+
+Game.switchToNight = function() {
+  Game.phase = 'FREE_PLAY';
+  document.getElementById('day-scene').classList.remove('active');
+  document.getElementById('night-scene').classList.add('active');
+  Game.currentAP = 3;
+  Game.turnCount = 1;
+  const baseHP = 60 + (Game.dayCount - 1) * 15;
+  Game.enemyHP = baseHP;
+  Game.enemyMaxHP = baseHP;
+  Game.synthTableUnlocked = true;
+  Game.comboCD = 0;
+  Game.synthSlots = [null, null, null];
+  Game.tutFlags = {};
+  Game.initCombatBoard();
+  Game.selectedCombatCell = null;
+  document.getElementById('enemy-sprite').textContent = '👹';
+  document.getElementById('btn-night-next').style.display = 'none';
+  document.getElementById('btn-to-day').style.display = 'inline-block';
+  document.getElementById('btn-to-day').textContent = '☀️ 回到白天';
+  document.getElementById('btn-end-turn').style.display = 'inline-block';
+  document.getElementById('btn-info').style.display = 'none';
+  document.getElementById('ap-recovery-msg').textContent = '';
+  Game.renderCombatUI();
+};
+
+// ============ UTILITY ============
+Game.resetBoard = function() {
+  Game.initDayBoard();
+  Game.selectedCell = null;
+  if (Game.phase === 'FREE_PLAY') {
+    const orders = [
+      {itemId:'stool', npcText:'办公室需要一张凳子，帮我做一个吧~'},
+      {itemId:'vase', npcText:'请帮我做一个花瓶装饰办公室！'},
+      {itemId:'desk', npcText:'需要一张桌子，点击需求物品查看合成路径~'},
+    ];
+    Game.currentOrder = orders[Math.floor(Math.random() * orders.length)];
+    Game.currentOrder.submitted = false;
+  } else {
+    Game.currentOrder = {itemId:'stool', npcText:'我需要一张凳子放在办公室，能帮我做一个吗？', submitted:false};
+  }
+  Game.updateNPC();
+  Game.renderDayBoard();
+};
+
+window.Game = Game;
+</script>
+</body>
+</html>
